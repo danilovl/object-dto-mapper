@@ -58,6 +58,7 @@ final class CollectionItemTypeResolver
     }
 
     /**
+     * @param Type<mixed> $type
      * @return class-string|null
      */
     private function findItemClass(Type $type): ?string

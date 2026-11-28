@@ -24,7 +24,7 @@ Optional dependencies:
 
 ```bash
 composer tests            # vendor/bin/phpunit tests/Suite
-composer phpstan          # level 9, includes the custom app.* rules
+composer phpstan          # level 9, includes the app.* rules of danilovl/phpstan-rules
 composer cs-fixer         # fix code style
 composer cs-fixer-check   # dry run (used in CI)
 ```
@@ -50,12 +50,9 @@ tests/
   Suite/                tests only
     Unit/               mirrors src/ (Attribute, Command, Condition, DependencyInjection, Exception, Metadata, Service, Transformer)
     Functional/         boots the real kernel
-    PHPStan/Rule/       RuleTestCase tests of the custom PHPStan rules
   Support/              helper code only
     Kernel/TestKernel.php
     Mock/<Feature>/     DTOs, entities, handlers, containers used by tests
-    PHPStan/Rule/       custom PHPStan rules (registered in phpstan.neon)
-    PHPStan/Fixture/    code analysed by the rule tests, excluded from `composer phpstan`
 ```
 
 ## Architecture
@@ -108,7 +105,7 @@ tests/
 - PSR-12 and `.php-cs-fixer.dist.php`.
 - PHPStan level 9. Fix errors in code. Never add baseline entries or `ignoreErrors` without explicit user confirmation. The only intentional ignore is for `tests/Support/Mock/Inference/MissingClassDocDto.php`.
 
-The rules marked with an identifier are enforced by `tests/Support/PHPStan/Rule/*`:
+The rules marked with an identifier are enforced by the dev dependency [`danilovl/phpstan-rules`](../phpstan-rules), registered automatically by `phpstan/extension-installer`. New rules and changes to the rules go to that package, not to this project:
 
 | Identifier | Rule |
 |---|---|
@@ -150,7 +147,6 @@ The rules marked with an identifier are enforced by `tests/Support/PHPStan/Rule/
   $this->assertEquals($expected, $result);
   ```
 
-- A new custom PHPStan rule gets a test in `tests/Suite/PHPStan/Rule/` and a fixture in `tests/Support/PHPStan/Fixture/` (one class per file, lines expected to fail are marked with `// error`).
 - Fixtures live in `tests/Support/Mock/<Feature>/`. Every test is independent: reset static recorders in `setUp()`.
 - A test that catches a found bug is never weakened to match the current behaviour: fix the code.
 - No external services. Filesystem only in temporary directories.

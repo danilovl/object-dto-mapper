@@ -34,18 +34,28 @@ class ObjectToDtoMapperGroupTest extends TestCase
      * @param string[] $ignoreGroups
      */
     #[DataProvider('provideGroupsFilteringCases')]
-    public function testGroupsFiltering(array $allowGroups, array $ignoreGroups, ?object $expectedDto, ?string $expectedExceptionMessage): void
+    public function testGroupsFiltering(array $allowGroups, array $ignoreGroups, object $expectedDto): void
     {
         $entity = new MockEntity('John Doe', 30, 'john@example.com');
-
-        if ($expectedExceptionMessage !== null) {
-            $this->expectException(RuntimeException::class);
-            $this->expectExceptionMessage($expectedExceptionMessage);
-        }
 
         $result = $this->mapper->map($entity, MockDtoWithGroups::class, $allowGroups, $ignoreGroups);
 
         $this->assertEquals($expectedDto, $result);
+    }
+
+    /**
+     * @param string[] $allowGroups
+     * @param string[] $ignoreGroups
+     */
+    #[DataProvider('provideGroupsFilteringFailsCases')]
+    public function testGroupsFilteringFails(array $allowGroups, array $ignoreGroups, string $expectedExceptionMessage): void
+    {
+        $entity = new MockEntity('John Doe', 30, 'john@example.com');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($expectedExceptionMessage);
+
+        $this->mapper->map($entity, MockDtoWithGroups::class, $allowGroups, $ignoreGroups);
     }
 
     public function testUngroupedExcludedByAllowGroups(): void
@@ -133,83 +143,75 @@ class ObjectToDtoMapperGroupTest extends TestCase
 
     public static function provideGroupsFilteringCases(): Generator
     {
-        $msgIgnoreAge = sprintf('Non-nullable property "%s" of "%s" is restricted by ignoreGroups filter', 'age', MockDtoWithGroups::class);
-        $msgAllowAge = sprintf('Non-nullable property "%s" of "%s" is restricted by allowGroups filter', 'age', MockDtoWithGroups::class);
-
         yield 'no groups -> everything mapped' => [
             [],
             [],
-            new MockDtoWithGroups('John Doe', 30, 'john@example.com'),
-            null
-        ];
-
-        yield 'ignoreGroups only (admin) -> exception because age non-nullable' => [
-            [],
-            ['admin'],
-            null,
-            $msgIgnoreAge
+            new MockDtoWithGroups('John Doe', 30, 'john@example.com')
         ];
 
         yield 'ignoreGroups only (private) -> email null' => [
             [],
             ['private'],
-            new MockDtoWithGroups('John Doe', 30, null),
-            null
-        ];
-
-        yield 'allowGroups only (public) -> age excluded -> exception' => [
-            ['public'],
-            [],
-            null,
-            $msgAllowAge
+            new MockDtoWithGroups('John Doe', 30, null)
         ];
 
         yield 'allowGroups only (public,admin) -> email excluded' => [
             ['public', 'admin'],
             [],
-            new MockDtoWithGroups('John Doe', 30, null),
-            null
+            new MockDtoWithGroups('John Doe', 30, null)
         ];
 
         yield 'allowGroups all groups -> everything mapped' => [
             ['public', 'admin', 'private'],
             [],
-            new MockDtoWithGroups('John Doe', 30, 'john@example.com'),
-            null
+            new MockDtoWithGroups('John Doe', 30, 'john@example.com')
+        ];
+
+        yield 'allowGroups(public,admin) + ignoreGroups(private) -> OK with email null' => [
+            ['public', 'admin'],
+            ['private'],
+            new MockDtoWithGroups('John Doe', 30, null)
+        ];
+    }
+
+    public static function provideGroupsFilteringFailsCases(): Generator
+    {
+        $msgIgnoreAge = sprintf('Non-nullable property "%s" of "%s" is restricted by ignoreGroups filter', 'age', MockDtoWithGroups::class);
+        $msgAllowAge = sprintf('Non-nullable property "%s" of "%s" is restricted by allowGroups filter', 'age', MockDtoWithGroups::class);
+
+        yield 'ignoreGroups only (admin) -> exception because age non-nullable' => [
+            [],
+            ['admin'],
+            $msgIgnoreAge
+        ];
+
+        yield 'allowGroups only (public) -> age excluded -> exception' => [
+            ['public'],
+            [],
+            $msgAllowAge
         ];
 
         yield 'allowGroups(public) + ignoreGroups(dummy) -> age excluded -> exception' => [
             ['public'],
             ['dummy'],
-            null,
             $msgAllowAge
         ];
 
         yield 'allowGroups(public) + ignoreGroups(private) -> exception on age' => [
             ['public'],
             ['private'],
-            null,
             $msgAllowAge
-        ];
-
-        yield 'allowGroups(public,admin) + ignoreGroups(private) -> OK with email null' => [
-            ['public', 'admin'],
-            ['private'],
-            new MockDtoWithGroups('John Doe', 30, null),
-            null
         ];
 
         yield 'ignoreGroups wins over allowGroups' => [
             ['public', 'admin', 'private'],
             ['admin'],
-            null,
             $msgIgnoreAge
         ];
 
         yield 'unknown allow group -> name excluded first' => [
             ['unknown'],
             [],
-            null,
             sprintf('Non-nullable property "%s" of "%s" is restricted by allowGroups filter', 'name', MockDtoWithGroups::class)
         ];
     }

@@ -1,22 +1,8 @@
-rules:
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\NoArrayShapeRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\NoCallChainArgumentRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\NoCallWithArgumentsInConditionRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\NoComputedArrayKeyRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\NoMultiArgumentNewArgumentRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\NoNestedArrayFunctionRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\NoSprintfArgumentRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\SingleParameterConstructorRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\TestCaseMethodOrderRule
-    - Danilovl\ObjectDtoMapper\Tests\Support\PHPStan\Rule\TestMethodNameLengthRule
-
 parameters:
  level: 9
  paths:
     - src
     - tests
- excludePaths:
-    - tests/Support/PHPStan/Fixture
  ignoreErrors:
     -
         identifier: missingType.iterableValue

@@ -35,6 +35,9 @@ final class CollectionItemTypeResolverTest extends TestCase
         $this->assertTrue(CollectionItemTypeResolver::isSupported());
     }
 
+    /**
+     * @param Type<mixed> $type
+     */
     #[DataProvider('provideItemClassCases')]
     public function testItemClass(Type $type, ?string $expected): void
     {
