@@ -39,12 +39,26 @@ readonly class Map
             throw new MappingTransformException('Map(transformContainer) container definition must be a non-empty string');
         }
 
-        if ($this->if !== null && !is_bool($this->if) && !is_string($this->if) && !is_array($this->if) && !$this->if instanceof Closure) {
-            throw new MappingIfException(sprintf('Map(if) definition must be bool, string, array or Closure, %s given', get_debug_type($this->if)));
+        $isIfValid = $this->if === null || is_bool($this->if) || self::isCallableDefinition($this->if);
+        if (!$isIfValid) {
+            $message = sprintf('Map(if) definition must be bool, string, array, Closure or invokable object, %s given', get_debug_type($this->if));
+
+            throw new MappingIfException($message);
         }
 
-        if ($this->transform !== null && !is_string($this->transform) && !is_array($this->transform) && !$this->transform instanceof Closure) {
-            throw new MappingTransformException(sprintf('Map(transform) definition must be string, array or Closure, %s given', get_debug_type($this->transform)));
+        $isTransformValid = $this->transform === null || self::isCallableDefinition($this->transform);
+        if (!$isTransformValid) {
+            $message = sprintf('Map(transform) definition must be string, array, Closure or invokable object, %s given', get_debug_type($this->transform));
+
+            throw new MappingTransformException($message);
         }
+    }
+
+    private static function isCallableDefinition(mixed $definition): bool
+    {
+        return is_string($definition)
+            || is_array($definition)
+            || $definition instanceof Closure
+            || (is_object($definition) && is_callable($definition));
     }
 }

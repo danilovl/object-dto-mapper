@@ -12,14 +12,16 @@ use Danilovl\ObjectDtoMapper\Exception\{
     UnmappedObjectException
 };
 use Danilovl\ObjectDtoMapper\Metadata\{
+    ClassMetadata,
+    CollectionItemTypeResolver,
     MetadataFactory,
     ParameterMetadata
 };
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Generator;
 use Psr\Container\ContainerInterface;
-use ReflectionClass;
 use ReflectionEnum;
 use Symfony\Component\PropertyAccess\Exception\{
     AccessException,
@@ -44,24 +46,29 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
 
     private readonly MetadataFactory $metadataFactory;
 
-    /**
-     * @var array<string, bool>
-     */
-    private array $mappableClassCache = [];
-
     public function __construct(
         ?ContainerInterface $container = null,
         ?PropertyAccessorInterface $propertyAccessor = null,
         private readonly bool $allowObjectPassthrough = false,
-        private readonly int $maxDepth = self::DEFAULT_MAX_DEPTH
+        private readonly int $maxDepth = self::DEFAULT_MAX_DEPTH,
+        bool $inferCollectionTypes = true,
+        private readonly string $dateTimeFormat = DateTimeInterface::ATOM
     ) {
         if ($maxDepth < 1) {
-            throw new RuntimeException(sprintf('Max depth must be greater than 0, %d given', $maxDepth));
+            $message = sprintf('Max depth must be greater than 0, %d given', $maxDepth);
+
+            throw new RuntimeException($message);
         }
+
+        if (mb_trim($dateTimeFormat) === '') {
+            throw new RuntimeException('DateTime format must be a non-empty string');
+        }
+
+        $collectionItemTypeResolver = $inferCollectionTypes && CollectionItemTypeResolver::isSupported() ? new CollectionItemTypeResolver : null;
 
         $this->accessor = $propertyAccessor ?? PropertyAccess::createPropertyAccessor();
         $this->callableResolver = new CallableResolver($container);
-        $this->metadataFactory = new MetadataFactory($this->callableResolver);
+        $this->metadataFactory = new MetadataFactory($this->callableResolver, $collectionItemTypeResolver);
     }
 
     /**
@@ -69,14 +76,15 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
      * @param class-string<T> $target
      * @param string[] $allowGroups
      * @param string[] $ignoreGroups
+     * @param array<string, mixed> $context
      * @return T
      * @throws MappingException
      */
-    public function map(object $source, string $target, array $allowGroups = [], array $ignoreGroups = []): object
+    public function map(object $source, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): object
     {
-        $context = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth);
+        $mappingContext = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth, $context);
 
-        return $this->mapObject($source, $target, $context);
+        return $this->mapObject($source, $target, $mappingContext);
     }
 
     /**
@@ -85,18 +93,49 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
      * @param class-string<T> $target
      * @param string[] $allowGroups
      * @param string[] $ignoreGroups
+     * @param array<string, mixed> $context
      * @return array<array-key, T|null>
      * @throws MappingException
      */
-    public function mapCollection(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = []): array
+    public function mapCollection(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): array
     {
         $this->metadataFactory->getMetadata($target);
-        $context = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth);
+        $mappingContext = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth, $context);
 
         /** @var array<array-key, T|null> $result */
-        $result = $this->mapItems($collection, $target, $context);
+        $result = $this->mapItems($collection, $target, $mappingContext);
 
         return $result;
+    }
+
+    /**
+     * @template T of object
+     * @param iterable<mixed, object|null> $collection
+     * @param class-string<T> $target
+     * @param string[] $allowGroups
+     * @param string[] $ignoreGroups
+     * @param array<string, mixed> $context
+     * @return Generator<mixed, T|null>
+     * @throws MappingException
+     */
+    public function mapIterable(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): Generator
+    {
+        // validated eagerly: a generator body runs only on the first iteration
+        $this->metadataFactory->getMetadata($target);
+        $mappingContext = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth, $context);
+
+        return $this->iterateItems($collection, $target, $mappingContext);
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @return ClassMetadata<T>
+     * @throws MappingException
+     */
+    public function getMetadata(string $class): ClassMetadata
+    {
+        return $this->metadataFactory->getMetadata($class);
     }
 
     /**
@@ -123,7 +162,8 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
 
                 if ($parameter->isVariadic) {
                     /** @var array<mixed> $value */
-                    array_push($args, ...array_values($value));
+                    $variadicValues = array_values($value);
+                    array_push($args, ...$variadicValues);
                 } else {
                     $args[] = $value;
                 }
@@ -146,6 +186,12 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
 
     private function resolveArgument(ParameterMetadata $parameter, object $source, string $target, MappingContext $context): mixed
     {
+        if ($parameter->ignored) {
+            $message = sprintf('Non-nullable property "%s" of "%s" is excluded by #[Ignore]', $parameter->name, $target);
+
+            return $this->fallback($parameter, RuntimeException::class, $message, $context);
+        }
+
         $violation = $context->getGroupFilterViolation($parameter->groups);
         if ($violation !== null) {
             $message = sprintf('Non-nullable property "%s" of "%s" is restricted by %s filter', $parameter->name, $target, $violation);
@@ -157,8 +203,9 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
             return $this->fallback($parameter, MappingIfException::class, $this->ifSkippedMessage($parameter, $target), $context);
         }
 
-        [$readable, $value] = $this->readValue($source, $parameter->sourcePath);
-        if (!$readable) {
+        $sourceValue = $this->readValue($source, $parameter->sourcePath);
+        $value = $sourceValue->value;
+        if (!$sourceValue->readable) {
             $message = sprintf(
                 'Non-nullable property "%s" of "%s" has no default value and source path "%s" cannot be read from "%s"',
                 $parameter->name,
@@ -170,7 +217,8 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
             return $this->fallback($parameter, NoSuchPropertyException::class, $message, $context);
         }
 
-        if (!$this->shouldMap($parameter, $value, $source, $target, $context)) {
+        $shouldMap = $this->shouldMap($parameter, $value, $source, $target, $context);
+        if (!$shouldMap) {
             return $this->fallback($parameter, MappingIfException::class, $this->ifSkippedMessage($parameter, $target), $context);
         }
 
@@ -249,16 +297,15 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         return sprintf('Non-nullable property "%s" of "%s" skipped by Map(if) condition', $parameter->name, $target);
     }
 
-    /**
-     * @return array{bool, mixed}
-     */
-    private function readValue(object $source, PropertyPathInterface $path): array
+    private function readValue(object $source, PropertyPathInterface $path): SourceValue
     {
         try {
-            return [true, $this->accessor->getValue($source, $path)];
+            $value = $this->accessor->getValue($source, $path);
         } catch (AccessException|UnexpectedTypeException) {
-            return [false, null];
+            return new SourceValue(false);
         }
+
+        return new SourceValue(true, $value);
     }
 
     private function shouldMap(ParameterMetadata $parameter, mixed $value, object $source, string $target, MappingContext $context): bool
@@ -289,7 +336,7 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         MappingContext $context
     ): mixed {
         try {
-            return $callable($value, $source, $target);
+            return $callable($value, $source, $target, $context);
         } catch (MappingException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
@@ -318,6 +365,8 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
             if (is_object($value)) {
                 return $value instanceof $parameter->mapTarget ? $value : $this->mapObject($value, $parameter->mapTarget, $context);
             }
+        } elseif ($parameter->inferredItemTarget !== null && is_iterable($value)) {
+            return $this->mapItems($value, $parameter->inferredItemTarget, $context);
         }
 
         if (is_object($value)) {
@@ -336,7 +385,8 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
             return $this->convertEnum($value, $parameter);
         }
 
-        if ((is_int($value) || is_string($value)) && !$parameter->isLoose() && !$parameter->acceptsBuiltin(get_debug_type($value))) {
+        $acceptsValueType = $parameter->acceptsBuiltin(get_debug_type($value));
+        if ((is_int($value) || is_string($value)) && !$parameter->isLoose() && !$acceptsValueType) {
             foreach ($parameter->classTypes as $classType) {
                 if (is_subclass_of($classType, BackedEnum::class)) {
                     return $this->toBackedEnum($value, $classType, $parameter, $target, $context);
@@ -344,7 +394,8 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
             }
         }
 
-        if (is_iterable($value) && ($parameter->acceptsBuiltin('array') || $parameter->acceptsBuiltin('iterable'))) {
+        $acceptsCollection = $parameter->acceptsBuiltin('array') || $parameter->acceptsBuiltin('iterable');
+        if (is_iterable($value) && $acceptsCollection) {
             $array = is_array($value) ? $value : $this->iterableToArray($value);
             if (!$trusted) {
                 $this->assertNoUnmappedObjects($array, $parameter, $target, $context);
@@ -355,12 +406,14 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
 
         if (is_object($value)) {
             foreach ($parameter->classTypes as $classType) {
-                if ($this->isMappableClass($classType)) {
+                $isMappable = $this->metadataFactory->isMappableClass($classType);
+                if ($isMappable) {
                     return $this->mapObject($value, $classType, $context);
                 }
             }
 
-            if (count($parameter->classTypes) > 0 && !$parameter->isLoose() && !$parameter->acceptsBuiltin('object')) {
+            $acceptsObject = $parameter->acceptsBuiltin('object');
+            if (count($parameter->classTypes) > 0 && !$parameter->isLoose() && !$acceptsObject) {
                 $message = sprintf(
                     'Cannot map object of class "%s" to property "%s" of "%s": type "%s" is not a concrete DTO class. Declare a concrete DTO type or use #[Map(target: ...)]%s',
                     $value::class,
@@ -397,8 +450,9 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
             }
         }
 
-        if ($parameter->acceptsBuiltin('string') || $parameter->isLoose()) {
-            return $value->format(DateTimeInterface::ATOM);
+        $acceptsString = $parameter->acceptsBuiltin('string');
+        if ($acceptsString || $parameter->isLoose()) {
+            return $value->format($this->dateTimeFormat);
         }
 
         return $value;
@@ -406,15 +460,18 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
 
     private function convertEnum(UnitEnum $value, ParameterMetadata $parameter): mixed
     {
+        $acceptsString = $parameter->acceptsBuiltin('string');
+
         if ($value instanceof BackedEnum) {
-            if ($parameter->acceptsBuiltin(get_debug_type($value->value))) {
+            $acceptsBackingType = $parameter->acceptsBuiltin(get_debug_type($value->value));
+            if ($acceptsBackingType) {
                 return $value->value;
             }
 
-            if ($parameter->acceptsBuiltin('string')) {
+            if ($acceptsString) {
                 return (string) $value->value;
             }
-        } elseif ($parameter->acceptsBuiltin('string')) {
+        } elseif ($acceptsString) {
             return $value->name;
         }
 
@@ -455,6 +512,45 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
     }
 
     /**
+     * @template T of object
+     * @param iterable<mixed> $items
+     * @param class-string<T> $target
+     * @return Generator<mixed, T|null>
+     */
+    private function iterateItems(iterable $items, string $target, MappingContext $context): Generator
+    {
+        foreach ($items as $key => $item) {
+            yield $key => $this->mapItem($key, $item, $target, $context);
+        }
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $target
+     * @return T|null
+     */
+    private function mapItem(mixed $key, mixed $item, string $target, MappingContext $context): ?object
+    {
+        $context->pushPath(is_int($key) || is_string($key) ? sprintf('[%s]', $key) : '[?]');
+
+        try {
+            if ($item === null) {
+                return null;
+            }
+
+            if (!is_object($item)) {
+                $message = sprintf('Collection item must be an object to be mapped to "%s", %s given%s', $target, get_debug_type($item), $context->describePath());
+
+                throw new RuntimeException($message);
+            }
+
+            return $item instanceof $target ? $item : $this->mapObject($item, $target, $context);
+        } finally {
+            $context->popPath();
+        }
+    }
+
+    /**
      * @param iterable<mixed> $items
      * @return array<mixed>
      */
@@ -465,24 +561,9 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         $hasStringKeys = false;
 
         foreach ($items as $key => $item) {
-            $isValidKey = is_int($key) || is_string($key);
-            $context->pushPath($isValidKey ? sprintf('[%s]', $key) : '[?]');
+            $mapped = $this->mapItem($key, $item, $target, $context);
 
-            try {
-                if ($item === null) {
-                    $mapped = null;
-                } elseif (!is_object($item)) {
-                    $message = sprintf('Collection item must be an object to be mapped to "%s", %s given%s', $target, get_debug_type($item), $context->describePath());
-
-                    throw new RuntimeException($message);
-                } else {
-                    $mapped = $item instanceof $target ? $item : $this->mapObject($item, $target, $context);
-                }
-            } finally {
-                $context->popPath();
-            }
-
-            if ($isValidKey) {
+            if (is_int($key) || is_string($key)) {
                 $result[$key] = $mapped;
                 $hasStringKeys = $hasStringKeys || is_string($key);
             } else {
@@ -521,7 +602,8 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
 
     private function assertSafeObject(object $value, ParameterMetadata $parameter, string $target, MappingContext $context, string $key = ''): void
     {
-        if ($this->isSafeObject($value)) {
+        $isSafe = $this->isSafeObject($value);
+        if ($isSafe) {
             return;
         }
 
@@ -555,23 +637,5 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
                 $this->assertNoUnmappedObjects($item, $parameter, $target, $context, $keyPath);
             }
         }
-    }
-
-    private function isMappableClass(string $class): bool
-    {
-        if (isset($this->mappableClassCache[$class])) {
-            return $this->mappableClassCache[$class];
-        }
-
-        $mappable = false;
-        if (class_exists($class)) {
-            $reflection = new ReflectionClass($class);
-            $mappable = !$reflection->isInternal()
-                && !$reflection->isEnum()
-                && $reflection->isInstantiable()
-                && $reflection->getConstructor() !== null;
-        }
-
-        return $this->mappableClassCache[$class] = $mappable;
     }
 }

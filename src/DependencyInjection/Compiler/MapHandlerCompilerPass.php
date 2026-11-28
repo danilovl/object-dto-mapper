@@ -25,7 +25,8 @@ class MapHandlerCompilerPass implements CompilerPassInterface
     public function process(ContainerBuilder $container): void
     {
         foreach ($container->getDefinitions() as $id => $definition) {
-            if ($definition->isAbstract() || $definition->isSynthetic() || $definition->hasTag(ObjectDtoMapperExtension::HANDLER_TAG)) {
+            $isTagged = $definition->hasTag(ObjectDtoMapperExtension::HANDLER_TAG);
+            if ($definition->isAbstract() || $definition->isSynthetic() || $isTagged) {
                 continue;
             }
 
@@ -40,7 +41,8 @@ class MapHandlerCompilerPass implements CompilerPassInterface
             }
 
             foreach (self::HANDLER_INTERFACES as $interface) {
-                if ($reflection->implementsInterface($interface)) {
+                $isHandler = $reflection->implementsInterface($interface);
+                if ($isHandler) {
                     $definition->addTag(ObjectDtoMapperExtension::HANDLER_TAG);
 
                     break;
@@ -70,7 +72,8 @@ class MapHandlerCompilerPass implements CompilerPassInterface
             }
 
             $parent = $definition->getParent();
-            if (isset($visited[$parent]) || !$container->hasDefinition($parent)) {
+            $hasParent = $container->hasDefinition($parent);
+            if (isset($visited[$parent]) || !$hasParent) {
                 return null;
             }
 

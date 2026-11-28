@@ -19,18 +19,25 @@ enums, dates and filtering by Symfony Serializer `#[Groups]` — and it is safe 
 - Transformations: callable, closure or container service (`Map(transform)` / `Map(transformContainer)`)
 - Nested objects are mapped recursively based on the constructor parameter type (union types supported)
 - Collections (arrays, `Traversable`, generators, Doctrine collections) are mapped item by item via `Map(target)`
+  or the item type from PHPDoc (`@param list<ItemDto> $items`)
+- Lazy mapping of big result sets with `mapIterable()` (returns a `Generator`)
+- Custom context (`locale`, current user, API version, …) passed to every `if`/`transform` handler
+- Built-in handlers: `IsInitialized` (no lazy loading / N+1), `NotNull`, `NotEmpty`, `ContextEquals`, `FormatDateTime`
 - Automatic conversion of `DateTimeInterface` and enums (see [Type conversion](#type-conversion))
-- Filter DTO properties by groups (`allowGroups`/`ignoreGroups`), nested DTOs included
+- Filter DTO properties by groups (`allowGroups`/`ignoreGroups`) and `#[Ignore]`, nested DTOs included
 - Protection against leaking unmapped objects, circular references and too deep graphs
 - Every error is a `MappingException` with the property path, e.g. `(path: "posts[3].author.name")`
 - Metadata (reflection, attributes, resolved callables) is built once per DTO class and cached
+- `debug:object-dto-mapper` console command shows how a DTO is mapped
 
 ## Requirements
 - PHP 8.5+
 - symfony/property-access 8.0+
 - symfony/dependency-injection, symfony/config, symfony/http-kernel, symfony/yaml 8.0+
 - psr/container 1.1+ or 2.0+
-- symfony/serializer 8.0+ (optional, only for `#[Groups]` filtering)
+- symfony/serializer 8.0+ (optional, only for `#[Groups]` / `#[Ignore]`)
+- symfony/type-info 8.0+ and phpstan/phpdoc-parser 2.0+ (optional, only for collection item types from PHPDoc)
+- symfony/console 8.0+ (optional, only for the debug command)
 
 ## Installation
 
@@ -51,10 +58,11 @@ return [
 
 That is all: `ObjectToDtoMapperInterface` can be injected right away, no service configuration is needed.
 
-If you want to filter by groups:
+Optional features:
 
 ```bash
-composer require symfony/serializer
+composer require symfony/serializer                      # #[Groups] and #[Ignore]
+composer require symfony/type-info phpstan/phpdoc-parser  # collection item types from PHPDoc
 ```
 
 ## Quick start
@@ -148,11 +156,21 @@ final class UserController
 ```php
 interface ObjectToDtoMapperInterface
 {
-    public function map(object $source, string $target, array $allowGroups = [], array $ignoreGroups = []): object;
+    public function map(object $source, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): object;
 
-    public function mapCollection(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = []): array;
+    public function mapCollection(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): array;
+
+    public function mapIterable(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): Generator;
 }
 ```
+
+| Method | Result |
+|---|---|
+| `map()` | one DTO |
+| `mapCollection()` | array of DTOs; integer keys are re-indexed into a list, string keys are preserved |
+| `mapIterable()` | `Generator` mapping items one by one while you iterate; source keys are yielded as is |
+
+`ObjectToDtoMapper::getMetadata(string $class)` returns the cached mapping metadata of a DTO (used by the debug command).
 
 Constructor options of `ObjectToDtoMapper`:
 
@@ -162,6 +180,8 @@ Constructor options of `ObjectToDtoMapper`:
 | `$propertyAccessor` | new accessor | Inject the cached `property_accessor` service in Symfony |
 | `$allowObjectPassthrough` | `false` | Allow unmapped objects inside `array`/`mixed`/`object` parameters (see [Security](#security-unmapped-objects)) |
 | `$maxDepth` | `32` | Maximum nesting depth of mapped objects |
+| `$inferCollectionTypes` | `true` | Read the collection item type from PHPDoc when `Map(target)` is not set (see [Collections](#7-collections)) |
+| `$dateTimeFormat` | `DateTimeInterface::ATOM` | Format used when a `DateTimeInterface` is mapped into a `string`/`mixed`/untyped parameter |
 
 ## Symfony integration
 
@@ -204,7 +224,30 @@ use that id: `#[Map(ifContainer: 'app.email_guard')]`.
 danilovl_object_dto_mapper:
     allow_object_passthrough: false # see "Security: unmapped objects"
     max_depth: 32                   # maximum nesting depth of mapped objects
+    infer_collection_types: true    # collection item type from PHPDoc (list<ItemDto>, ItemDto[])
+    datetime_format: 'Y-m-d\TH:i:sP' # DateTimeInterface -> string format (ATOM by default)
 ```
+
+### Debug command
+
+With `symfony/console` installed the bundle registers `debug:object-dto-mapper`:
+
+```bash
+bin/console debug:object-dto-mapper 'App\Dto\UserDto'
+```
+
+```
+ ----------- --------- -------------- ----------------------------- --------------- --------------------------------------- ----------- ---------
+  Parameter   Type      Source         Target                        Groups          If                                      Transform   Default
+ ----------- --------- -------------- ----------------------------- --------------- --------------------------------------- ----------- ---------
+  $name       string    name           -                             public          -                                       trim        -
+  $city       ?string   profile.city   -                             -               -                                       -           NULL
+  $posts      array     posts          App\Dto\PostDto (PHPDoc)      public, admin   Danilovl\...\Condition\IsInitialized   -           []
+  $password   ?string   password       -                             #[Ignore]       -                                       -           NULL
+ ----------- --------- -------------- ----------------------------- --------------- --------------------------------------- ----------- ---------
+```
+
+It validates the DTO the same way the mapper does: an invalid `Map(source)`, a missing class or callable is reported as an error.
 
 ### Without Symfony
 
@@ -250,9 +293,9 @@ readonly class Map
     public function __construct(
         public ?string $target = null,             // DTO class for collection items / nested object
         public ?string $source = null,             // property path in the source object
-        public mixed $if = null,                   // bool | callable | Closure
+        public mixed $if = null,                   // bool | callable | Closure | invokable object
         public ?string $ifContainer = null,        // service id (MapIfCallableInterface)
-        public mixed $transform = null,            // callable | Closure
+        public mixed $transform = null,            // callable | Closure | invokable object
         public ?string $transformContainer = null  // service id (MapTransformCallableInterface)
     ) {}
 }
@@ -262,7 +305,7 @@ Configuration is validated when the attribute is instantiated:
 - `if` and `ifContainer` cannot be used together — `MappingIfException`
 - `transform` and `transformContainer` cannot be used together — `MappingTransformException`
 - `ifContainer`/`transformContainer` must be non-empty strings
-- `if` must be bool, string, array or Closure; `transform` must be string, array or Closure
+- `if` must be bool, string, array, Closure or invokable object; `transform` must be string, array, Closure or invokable object
 
 ### Supported callable forms for `if` and `transform`
 
@@ -274,19 +317,22 @@ Configuration is validated when the attribute is instantiated:
 | Static method string | `#[Map(if: EmailGuard::class . '::notEmpty')]` |
 | Static method array | `#[Map(if: [EmailGuard::class, 'notEmpty'])]` |
 | Invokable class | `#[Map(transform: Uppercase::class)]` |
+| Invokable object (with arguments) | `#[Map(transform: new FormatDateTime('d.m.Y'))]` |
 
 An invokable class-string is taken from the container when the container has it, otherwise it is instantiated
 with `new` (it must not have required constructor arguments). Resolved callables are cached per DTO class.
 
-Handlers receive up to three arguments: `(mixed $value, object $source, string $target)`, where `$target` is the DTO class
-being created. A handler declaring fewer parameters receives fewer arguments; built-in PHP functions (`trim`, `strlen`, …)
-receive only the value.
+Handlers receive up to four arguments: `(mixed $value, object $source, string $target, MappingContext $context)`,
+where `$target` is the DTO class being created and `$context` gives access to the [custom context](#10-custom-context).
+A handler declaring fewer parameters receives fewer arguments; built-in PHP functions (`trim`, `strlen`, …)
+receive only the value. An invokable object (`new X(...)`) is created once together with the DTO metadata,
+so it must be stateless.
 
 ## Mapping pipeline
 
 For every constructor parameter the mapper performs these steps in this order:
 
-1. **Groups** — if the property is excluded by `allowGroups`/`ignoreGroups`, the source is not touched at all (getters are not called).
+1. **Ignore / groups** — if the property has `#[Ignore]` or is excluded by `allowGroups`/`ignoreGroups`, the source is not touched at all (getters are not called).
 2. **`Map(if: false)`** — skips the property without reading the source.
 3. **Read** the value once from `source` (property name by default) using Symfony PropertyAccess (public property, getter `getX()`/`isX()`/`hasX()`, array index, nested path).
 4. **Condition** `if`/`ifContainer` — the result is cast to bool.
@@ -304,6 +350,7 @@ When a property is excluded by groups, skipped by a condition or the source path
 
 | Reason | Exception |
 |---|---|
+| `#[Ignore]` | `RuntimeException` (`... is excluded by #[Ignore]`) |
 | excluded by `ignoreGroups` / `allowGroups` | `RuntimeException` (`... is restricted by ignoreGroups filter`) |
 | `if` / `ifContainer` returned false | `MappingIfException` (`... skipped by Map(if) condition`) |
 | source path cannot be read | `NoSuchPropertyException` |
@@ -322,7 +369,7 @@ Object default values (`public Options $options = new Options`) are created fres
 | Source value | Parameter type | Result |
 |---|---|---|
 | object | class/interface the object already is an instance of | the object as is |
-| `DateTimeInterface` | `string`, `mixed`, untyped | `DateTimeInterface::ATOM` string |
+| `DateTimeInterface` | `string`, `mixed`, untyped | string in `datetime_format` (`DateTimeInterface::ATOM` by default) |
 | `DateTimeInterface` | `DateTimeImmutable` / `DateTime` (or subclass) | converted via `createFromInterface()` |
 | `BackedEnum` | `string` / `int` | `->value` (int-backed enum to `string` is cast) |
 | `UnitEnum` | `string` | `->name` |
@@ -330,7 +377,7 @@ Object default values (`public Options $options = new Options`) are created fres
 | `int`/`string` | `BackedEnum` | `Enum::tryFrom()`; invalid value → `RuntimeException` |
 | object | concrete DTO class (also inside a union type) | mapped recursively |
 | object | interface / abstract class it does not implement | `RuntimeException` — use `Map(target)` |
-| iterable | `array` / `iterable` with `Map(target)` | every item mapped to the target |
+| iterable | `array` / `iterable` with `Map(target)` or PHPDoc item type | every item mapped to the target |
 | `Traversable` | `array` / `iterable` without `Map(target)` | converted to array |
 | scalar | scalar | passed as is (PHP coercion applies) |
 
@@ -475,11 +522,40 @@ final class OrderDto
 }
 ```
 
+With `symfony/type-info` and `phpstan/phpdoc-parser` installed `Map(target)` is not needed: the item class is read
+from the PHPDoc you already write for static analysis:
+
+```php
+final class OrderDto
+{
+    /**
+     * @param list<OrderItemDto> $items
+     * @param array<string, TagDto> $tags
+     * @param list<self> $children
+     */
+    public function __construct(
+        public array $items,
+        public array $tags,
+        public array $children = [],
+    ) {}
+}
+```
+
+- Supported: `list<X>`, `X[]`, `array<K, X>`, `iterable<K, X>`, `non-empty-list<X>`, nullable forms (`list<X>|null`, `array<X|null>`),
+  short names resolved via `use` statements (aliases included), fully qualified names and `self`.
+- The type is read from `@param` of the constructor, then from `@var` of the property with the same name (promoted or not).
+- The parameter must be typed `array` or `iterable`; `Map(target)` always wins over PHPDoc.
+- Only a single concrete DTO class is inferred. Unions of several classes (`list<A|B>`), interfaces, enums, scalars
+  and unknown classes are not inferred — objects in such collections are still protected by
+  [unmapped-object protection](#security-unmapped-objects).
+- Disable with `infer_collection_types: false` (or `new ObjectToDtoMapper(inferCollectionTypes: false)`).
+
 - Works with arrays, `Traversable` (Doctrine `Collection`), generators.
 - Integer keys are re-indexed into a list (a Doctrine collection after `removeElement()` still serializes as a JSON array); string keys are preserved.
 - `null` items are kept as `null`; scalar items throw `RuntimeException`.
 - Items that already are instances of the target are kept.
 - `$mapper->mapCollection($entities, OrderItemDto::class)` maps a top-level collection.
+- `$mapper->mapIterable($query->toIterable(), OrderItemDto::class)` maps lazily, see [Lazy iteration](#12-lazy-iteration-of-big-result-sets).
 
 ### 8) Nested objects
 If the parameter type is a concrete class, the source object is mapped recursively:
@@ -526,6 +602,117 @@ Rules (same as Symfony Serializer):
 - `ignoreGroups` → properties belonging to any of the groups are excluded; `ignoreGroups` wins over `allowGroups`.
 - Groups are applied to nested DTOs and collection items as well.
 - An excluded property gets its default value or `null`; a non-nullable property without default throws `RuntimeException`.
+
+`Symfony\Component\Serializer\Attribute\Ignore` excludes a property always, independent of groups:
+
+```php
+final class UserDto
+{
+    public function __construct(
+        public string $name,
+        #[Ignore]
+        public ?string $passwordHash = null,   // never read from the source
+    ) {}
+}
+```
+
+### 10) Custom context
+
+Pass any data the handlers need — locale, current user, API version, feature flags — as `context`.
+It is available in every handler of the whole graph (nested DTOs and collection items included) via the fourth argument:
+
+```php
+final class ProductDto
+{
+    public function __construct(
+        #[Map(transform: [Translator::class, 'translate'])]
+        public string $title,
+        #[Map(if: new ContextEquals('admin'))]
+        public ?float $purchasePrice = null,
+        #[Map(source: 'stock', if: new ContextEquals('version', 2))]
+        public ?int $stock = null,
+    ) {}
+}
+
+final class Translator
+{
+    public static function translate(string $value, object $source, string $target, MappingContext $context): string
+    {
+        return $context->get('locale', 'en') === 'cs' ? self::toCzech($value) : $value;
+    }
+}
+
+$mapper->map($product, ProductDto::class, context: ['locale' => 'cs', 'admin' => $this->isGranted('ROLE_ADMIN'), 'version' => 2]);
+```
+
+`MappingContext` methods for handlers: `has(string $key)`, `get(string $key, mixed $default = null)`, `$context` (the whole array),
+`getPath()` (current property path, e.g. `items[2].title`) and `getDepth()`. The context is not shared between `map()` calls.
+
+Container services keep implementing `MapIfCallableInterface`/`MapTransformCallableInterface` and may declare
+the context as an optional fourth parameter:
+
+```php
+final class PriceFormatter implements MapTransformCallableInterface
+{
+    public function __invoke(mixed $value, object $source, string $target, ?MappingContext $context = null): mixed
+    {
+        return $this->formatter->formatCurrency((float) $value, $context?->get('currency', 'EUR') ?? 'EUR');
+    }
+}
+```
+
+### 11) Built-in conditions and transformers
+
+| Handler | Use | Result |
+|---|---|---|
+| `Condition\IsInitialized` | `#[Map(if: new IsInitialized)]` | skips an uninitialized PHP lazy object (ghost or proxy), Doctrine proxy (`__isInitialized()`) or Doctrine `PersistentCollection` (`isInitialized()`); the relation is **not loaded** |
+| `Condition\NotNull` | `#[Map(if: new NotNull)]` | skips `null` (useful for a non-nullable parameter with a default value) |
+| `Condition\NotEmpty` | `#[Map(if: new NotEmpty)]` | skips `null`, `''`, `[]` and an empty `Countable`; unlike `empty()`, `0`, `'0'` and `false` are mapped |
+| `Condition\ContextEquals` | `#[Map(if: new ContextEquals('admin'))]`, `new ContextEquals('version', 2)` | maps only when the context key exists and is strictly equal to the expected value (`true` by default) |
+| `Transformer\FormatDateTime` | `#[Map(transform: new FormatDateTime('d.m.Y', 'Europe/Prague'))]` | formats a `DateTimeInterface` (optionally converted to a timezone, the source is not modified); `null` stays `null` |
+
+Avoid N+1 queries — map relations only when they were already fetched (e.g. with a `JOIN`):
+
+```php
+final class OrderDto
+{
+    /**
+     * @param list<OrderItemDto> $items
+     */
+    public function __construct(
+        public int $id,
+        #[Map(if: new IsInitialized)]
+        public ?CustomerDto $customer = null,
+        #[Map(if: new IsInitialized)]
+        public array $items = [],
+        #[Map(source: 'createdAt', transform: new FormatDateTime('Y-m-d'))]
+        public ?string $createdDate = null,
+    ) {}
+}
+```
+
+Invalid `FormatDateTime` configuration (empty format, unknown timezone) throws `MappingTransformException`
+when the DTO metadata is built; a non-date value throws `MappingTransformException` with the property path.
+
+### 12) Lazy iteration of big result sets
+
+`mapIterable()` maps one item per iteration step, so an export over a large Doctrine query does not keep every DTO in memory:
+
+```php
+$query = $em->createQuery('SELECT u FROM App\Entity\User u');
+
+foreach ($mapper->mapIterable($query->toIterable(), UserDto::class, allowGroups: ['export']) as $index => $dto) {
+    $csv->insertOne((array) $dto);
+
+    if ($index % 500 === 0) {
+        $em->clear();
+    }
+}
+```
+
+- The target class is validated immediately, before the first item is read.
+- Keys of the source are yielded as is (also duplicated and object keys of generators).
+- Mapping errors are thrown during the iteration step of the broken item, with its key in the path (`[42].email`).
 
 ## Security: unmapped objects
 
@@ -577,7 +764,23 @@ so a single `catch (MappingException)` is enough. Messages contain the property 
 Exceptions thrown by `if`/`transform` handlers are wrapped into `MappingIfException`/`MappingTransformException`;
 the original exception is available via `getPrevious()`.
 
-## Upgrade notes (from previous versions)
+## Upgrade notes
+
+### Custom context, PHPDoc collections, built-in handlers
+
+- `ObjectToDtoMapperInterface` got the `$context` parameter in `map()`/`mapCollection()` and a new method `mapIterable()`.
+  Only your own implementations or decorators of the interface have to be updated; calls stay compatible.
+- Handlers may receive a fourth argument `MappingContext`. Closures/functions with up to three parameters
+  are called exactly as before; variadic handlers now receive four arguments.
+- `Map(if)`/`Map(transform)` accept invokable objects (`new FormatDateTime('Y-m-d')`); the validation messages
+  now mention "invokable object".
+- An `array`/`iterable` parameter whose PHPDoc names a single concrete DTO class (`list<ItemDto>`) is now mapped
+  item by item. Previously such a collection of entities threw `UnmappedObjectException`
+  (or was passed as is with `allow_object_passthrough`). Set `infer_collection_types: false` to keep the old behaviour.
+- `#[Ignore]` of Symfony Serializer is respected.
+- New bundle options: `infer_collection_types`, `datetime_format`; new console command `debug:object-dto-mapper`.
+
+### Previous versions
 
 - **`allowGroups` now works on its own.** Previously it was ignored unless `ignoreGroups` was also set, so
   `map($e, Dto::class, allowGroups: ['public'])` mapped every property.

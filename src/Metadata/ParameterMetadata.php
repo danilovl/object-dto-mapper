@@ -11,6 +11,7 @@ final readonly class ParameterMetadata
 {
     /**
      * @param class-string|null $mapTarget
+     * @param class-string|null $inferredItemTarget Collection item class read from PHPDoc when Map(target) is not set
      * @param list<string> $builtinTypes Builtin types accepted by the parameter ("mixed" when untyped)
      * @param list<class-string> $classTypes Class/interface/enum types accepted by the parameter
      * @param string[] $groups
@@ -26,12 +27,14 @@ final readonly class ParameterMetadata
         public bool $isVariadic,
         public PropertyPathInterface $sourcePath,
         public ?string $mapTarget,
+        public ?string $inferredItemTarget,
         public ?bool $ifConstant,
         public ?ResolvedCallable $ifCallable,
         public ?string $ifContainer,
         public ?ResolvedCallable $transformCallable,
         public ?string $transformContainer,
-        public array $groups
+        public array $groups,
+        public bool $ignored = false
     ) {}
 
     public function acceptsBuiltin(string $type): bool

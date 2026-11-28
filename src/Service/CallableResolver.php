@@ -38,6 +38,10 @@ final class CallableResolver
             return new ResolvedCallable($definition);
         }
 
+        if (is_object($definition) && is_callable($definition)) {
+            return new ResolvedCallable(Closure::fromCallable($definition));
+        }
+
         if ((is_string($definition) || is_array($definition)) && is_callable($definition)) {
             return new ResolvedCallable(Closure::fromCallable($definition));
         }
@@ -76,8 +80,10 @@ final class CallableResolver
      */
     private function resolveInvokableClass(string $class, string $type, string $property): ResolvedCallable
     {
-        if ($this->container?->has($class)) {
-            $service = $this->getService($class, $type === self::TYPE_IF ? MappingIfException::class : MappingTransformException::class);
+        $isService = $this->container?->has($class) ?? false;
+        if ($isService) {
+            $exceptionClass = $type === self::TYPE_IF ? MappingIfException::class : MappingTransformException::class;
+            $service = $this->getService($class, $exceptionClass);
         } else {
             if (!class_exists($class)) {
                 $message = sprintf('Map(%s) definition error: Class "%s" does not exist for property %s', $type, $class, $property);
@@ -126,7 +132,8 @@ final class CallableResolver
             throw new $exceptionClass($message);
         }
 
-        if (!$this->container->has($serviceId)) {
+        $hasService = $this->container->has($serviceId);
+        if (!$hasService) {
             $message = sprintf('%s service not found: "%s"', $label, $serviceId);
 
             throw new $exceptionClass($message);

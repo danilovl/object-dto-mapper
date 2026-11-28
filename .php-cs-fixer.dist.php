@@ -7,8 +7,6 @@ $finder = (new PhpCsFixer\Finder())
     ->notPath([
         'Mock/MapIf/MockDtoIfClosure.php',
         'Mock/MapTransform/MockDtoTransformClosure.php',
-        'Mock/MapTransform/MockDtoTransformToDateTime.php',
-        'Mock/Security/TransformedObjectDto.php',
     ]);
 
 return (new PhpCsFixer\Config())
@@ -112,7 +110,8 @@ return (new PhpCsFixer\Config())
         'php_unit_dedicate_assert_internal_type' => true,
         'php_unit_expectation' => true,
         'php_unit_mock_short_will_return' => true,
-        'php_unit_set_up_tear_down_visibility' => true
+        'php_unit_set_up_tear_down_visibility' => true,
+        'php_unit_test_case_static_method_calls' => ['call_type' => 'this']
     ])
     ->setFinder($finder)
     ->setUsingCache(false);

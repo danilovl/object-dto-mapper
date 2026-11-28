@@ -28,12 +28,29 @@ final class MappingContext
     /**
      * @param string[] $allowGroups
      * @param string[] $ignoreGroups
+     * @param array<string, mixed> $context
      */
     public function __construct(
         public readonly array $allowGroups,
         public readonly array $ignoreGroups,
-        private readonly int $maxDepth
+        private readonly int $maxDepth,
+        public readonly array $context = []
     ) {}
+
+    public function has(string $key): bool
+    {
+        return array_key_exists($key, $this->context);
+    }
+
+    public function get(string $key, mixed $default = null): mixed
+    {
+        return array_key_exists($key, $this->context) ? $this->context[$key] : $default;
+    }
+
+    public function getDepth(): int
+    {
+        return $this->depth;
+    }
 
     /**
      * @param string[] $propertyGroups
@@ -41,17 +58,22 @@ final class MappingContext
      */
     public function getGroupFilterViolation(array $propertyGroups): ?string
     {
-        if (count($this->ignoreGroups) > 0 && count(array_intersect($this->ignoreGroups, $propertyGroups)) > 0) {
+        $ignoredGroups = array_intersect($this->ignoreGroups, $propertyGroups);
+        if (count($ignoredGroups) > 0) {
             return self::FILTER_IGNORE;
         }
 
-        if (count($this->allowGroups) > 0 && count(array_intersect($this->allowGroups, $propertyGroups)) === 0) {
+        $allowedGroups = array_intersect($this->allowGroups, $propertyGroups);
+        if (count($this->allowGroups) > 0 && count($allowedGroups) === 0) {
             return self::FILTER_ALLOW;
         }
 
         return null;
     }
 
+    /**
+     * @internal
+     */
     public function enter(object $source, string $target): void
     {
         if ($this->depth >= $this->maxDepth) {
@@ -76,17 +98,27 @@ final class MappingContext
         $this->depth++;
     }
 
+    /**
+     * @internal
+     */
     public function leave(object $source, string $target): void
     {
-        unset($this->active[$this->key($source, $target)]);
+        $key = $this->key($source, $target);
+        unset($this->active[$key]);
         $this->depth--;
     }
 
+    /**
+     * @internal
+     */
     public function pushPath(string $segment): void
     {
         $this->path[] = $segment;
     }
 
+    /**
+     * @internal
+     */
     public function popPath(): void
     {
         array_pop($this->path);

@@ -6,6 +6,8 @@ services:
       $propertyAccessor: '@?property_accessor'
       $allowObjectPassthrough: '%danilovl.object_dto_mapper.allow_object_passthrough%'
       $maxDepth: '%danilovl.object_dto_mapper.max_depth%'
+      $inferCollectionTypes: '%danilovl.object_dto_mapper.infer_collection_types%'
+      $dateTimeFormat: '%danilovl.object_dto_mapper.datetime_format%'
 
   Danilovl\ObjectDtoMapper\Service\ObjectToDtoMapperInterface:
     alias: Danilovl\ObjectDtoMapper\Service\ObjectToDtoMapper

@@ -17,7 +17,10 @@ use ReflectionType;
 use ReflectionUnionType;
 use Symfony\Component\PropertyAccess\Exception\InvalidPropertyPathException;
 use Symfony\Component\PropertyAccess\PropertyPath;
-use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\{
+    Groups,
+    Ignore
+};
 
 final class MetadataFactory
 {
@@ -26,7 +29,33 @@ final class MetadataFactory
      */
     private array $cache = [];
 
-    public function __construct(private readonly CallableResolver $callableResolver) {}
+    /**
+     * @var array<string, bool>
+     */
+    private array $mappableClassCache = [];
+
+    public function __construct(
+        private readonly CallableResolver $callableResolver,
+        private readonly ?CollectionItemTypeResolver $collectionItemTypeResolver = null
+    ) {}
+
+    public function isMappableClass(string $class): bool
+    {
+        if (isset($this->mappableClassCache[$class])) {
+            return $this->mappableClassCache[$class];
+        }
+
+        $mappable = false;
+        if (class_exists($class)) {
+            $reflection = new ReflectionClass($class);
+            $mappable = !$reflection->isInternal()
+                && !$reflection->isEnum()
+                && $reflection->isInstantiable()
+                && $reflection->getConstructor() !== null;
+        }
+
+        return $this->mappableClassCache[$class] = $mappable;
+    }
 
     /**
      * @template T of object
@@ -41,7 +70,9 @@ final class MetadataFactory
         }
 
         if (!class_exists($class) && !interface_exists($class)) {
-            throw new NoSuchClassException(sprintf('Target class must exist: %s', $class));
+            $message = sprintf('Target class must exist: %s', $class);
+
+            throw new NoSuchClassException($message);
         }
 
         $reflection = new ReflectionClass($class);
@@ -54,11 +85,15 @@ final class MetadataFactory
 
         $constructor = $reflection->getConstructor();
         if ($constructor === null) {
-            throw new RuntimeException(sprintf('Target class must have a constructor: %s', $class));
+            $message = sprintf('Target class must have a constructor: %s', $class);
+
+            throw new RuntimeException($message);
         }
 
         if (!$constructor->isPublic()) {
-            throw new RuntimeException(sprintf('Target class constructor must be public: %s', $class));
+            $message = sprintf('Target class constructor must be public: %s', $class);
+
+            throw new RuntimeException($message);
         }
 
         $parameters = [];
@@ -90,7 +125,9 @@ final class MetadataFactory
 
         $mapTarget = $map?->target;
         if ($mapTarget !== null && !class_exists($mapTarget)) {
-            throw new NoSuchClassException(sprintf('Target class must exist: %s', $mapTarget));
+            $message = sprintf('Target class must exist: %s', $mapTarget);
+
+            throw new NoSuchClassException($message);
         }
 
         $ifConstant = null;
@@ -107,36 +144,67 @@ final class MetadataFactory
         }
 
         $type = $parameter->getType();
-        [$builtinTypes, $classTypes] = $this->splitTypes($type, $parameter);
+        $types = $this->splitTypes($type, $parameter);
+        $acceptsCollection = in_array('array', $types->builtinTypes, true) || in_array('iterable', $types->builtinTypes, true);
+
+        $inferredItemTarget = null;
+        if ($mapTarget === null && $acceptsCollection) {
+            $inferredItemTarget = $this->inferItemTarget($parameter, $property);
+        }
 
         return new ParameterMetadata(
             name: $name,
             reflection: $parameter,
             type: $type,
-            builtinTypes: $builtinTypes,
-            classTypes: $classTypes,
+            builtinTypes: $types->builtinTypes,
+            classTypes: $types->classTypes,
             allowsNull: $type === null || $type->allowsNull(),
             hasDefault: $parameter->isDefaultValueAvailable(),
             isVariadic: $parameter->isVariadic(),
             sourcePath: $propertyPath,
             mapTarget: $mapTarget,
+            inferredItemTarget: $inferredItemTarget,
             ifConstant: $ifConstant,
             ifCallable: $ifCallable,
             ifContainer: $map?->ifContainer,
             transformCallable: $transformCallable,
             transformContainer: $map?->transformContainer,
-            groups: $this->readGroups($property)
+            groups: $this->readGroups($property),
+            ignored: $this->isIgnored($property)
         );
+    }
+
+    /**
+     * @return class-string|null
+     */
+    private function inferItemTarget(ReflectionParameter $parameter, ?ReflectionProperty $property): ?string
+    {
+        $class = $this->collectionItemTypeResolver?->resolve($parameter, $property);
+        if ($class === null) {
+            return null;
+        }
+
+        $isMappable = $this->isMappableClass($class);
+
+        return $isMappable ? $class : null;
+    }
+
+    private function isIgnored(?ReflectionProperty $property): bool
+    {
+        return $property !== null && class_exists(Ignore::class) && count($property->getAttributes(Ignore::class)) > 0;
     }
 
     private function findProperty(ReflectionParameter $parameter): ?ReflectionProperty
     {
         $declaringClass = $parameter->getDeclaringClass();
-        if ($declaringClass === null || !$declaringClass->hasProperty($parameter->getName())) {
+        $name = $parameter->getName();
+
+        $hasProperty = $declaringClass?->hasProperty($name) ?? false;
+        if ($declaringClass === null || !$hasProperty) {
             return null;
         }
 
-        return $declaringClass->getProperty($parameter->getName());
+        return $declaringClass->getProperty($name);
     }
 
     private function readMapAttribute(ReflectionParameter $parameter, ?ReflectionProperty $property): ?Map
@@ -159,20 +227,20 @@ final class MetadataFactory
         }
 
         $groups = [];
-        foreach ($property->getAttributes(Groups::class) as $attribute) {
+        $attributes = $property->getAttributes(Groups::class);
+        foreach ($attributes as $attribute) {
             $groups = array_merge($groups, $attribute->newInstance()->groups);
         }
 
-        return array_values(array_unique($groups));
+        $uniqueGroups = array_unique($groups);
+
+        return array_values($uniqueGroups);
     }
 
-    /**
-     * @return array{list<string>, list<class-string>}
-     */
-    private function splitTypes(?ReflectionType $type, ReflectionParameter $parameter): array
+    private function splitTypes(?ReflectionType $type, ReflectionParameter $parameter): ParameterTypes
     {
         if ($type === null) {
-            return [['mixed'], []];
+            return new ParameterTypes(['mixed'], []);
         }
 
         $topLevel = match (true) {
@@ -215,6 +283,6 @@ final class MetadataFactory
             $classTypes[] = $name;
         }
 
-        return [$builtinTypes, $classTypes];
+        return new ParameterTypes($builtinTypes, $classTypes);
     }
 }

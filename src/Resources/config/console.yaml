@@ -1,0 +1,6 @@
+services:
+  Danilovl\ObjectDtoMapper\Command\DebugMapperCommand:
+    arguments:
+      $mapper: '@Danilovl\ObjectDtoMapper\Service\ObjectToDtoMapper'
+    tags:
+      - { name: 'console.command', command: 'debug:object-dto-mapper' }
