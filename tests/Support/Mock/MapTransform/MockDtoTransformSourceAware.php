@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoTransformSourceAware
 {
-    public function __construct(#[Map(transform: SourceAwareTransformer::class)] public string $name) {}
+    public function __construct(
+        #[Map(transform: SourceAwareTransformer::class)]
+        public string $name
+    ) {}
 }

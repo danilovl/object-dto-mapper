@@ -16,7 +16,13 @@ interface ObjectToDtoMapperInterface
      * @return T
      * @throws MappingException
      */
-    public function map(object $source, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): object;
+    public function map(
+        object $source,
+        string $target,
+        array $allowGroups = [],
+        array $ignoreGroups = [],
+        array $context = []
+    ): object;
 
     /**
      * @template T of object
@@ -28,7 +34,13 @@ interface ObjectToDtoMapperInterface
      * @return array<array-key, T|null>
      * @throws MappingException
      */
-    public function mapCollection(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): array;
+    public function mapCollection(
+        iterable $collection,
+        string $target,
+        array $allowGroups = [],
+        array $ignoreGroups = [],
+        array $context = []
+    ): array;
 
     /**
      * Maps items lazily one by one, keys of the source collection are yielded as is.
@@ -42,5 +54,11 @@ interface ObjectToDtoMapperInterface
      * @return Generator<mixed, T|null>
      * @throws MappingException
      */
-    public function mapIterable(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): Generator;
+    public function mapIterable(
+        iterable $collection,
+        string $target,
+        array $allowGroups = [],
+        array $ignoreGroups = [],
+        array $context = []
+    ): Generator;
 }

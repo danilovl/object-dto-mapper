@@ -38,15 +38,13 @@ class ObjectToDtoMapperAttributeTransformTest extends TestCase
 
     protected function setUp(): void
     {
-        $container = new ArrayContainer(
-            [
-                UppercaseMapTransformService::class => new UppercaseMapTransformService,
-                TrimMapTransformService::class => new TrimMapTransformService,
-                TrimUppercaseMapTransformService::class => new TrimUppercaseMapTransformService,
-                PrefixTransformer::class => new PrefixTransformer('prefix-'),
-            ],
-            ['broken.service']
-        );
+        $services = [
+            UppercaseMapTransformService::class => new UppercaseMapTransformService,
+            TrimMapTransformService::class => new TrimMapTransformService,
+            TrimUppercaseMapTransformService::class => new TrimUppercaseMapTransformService,
+            PrefixTransformer::class => new PrefixTransformer('prefix-'),
+        ];
+        $container = new ArrayContainer($services, ['broken.service']);
 
         $this->mapper = new ObjectToDtoMapper($container);
     }

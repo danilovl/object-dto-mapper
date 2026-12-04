@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoIfVariadicRecorder
 {
-    public function __construct(#[Map(if: [ArgumentRecorder::class, 'record'])] public string $name) {}
+    public function __construct(
+        #[Map(if: [ArgumentRecorder::class, 'record'])]
+        public string $name
+    ) {}
 }

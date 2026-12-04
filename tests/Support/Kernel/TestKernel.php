@@ -41,14 +41,15 @@ final class TestKernel extends Kernel
 
     protected function configureContainer(ContainerConfigurator $configurator): void
     {
-        $configurator->extension('framework', [
+        $frameworkConfig = [
             'test' => true,
             'secret' => 'test',
             'http_method_override' => false,
             'handle_all_throwables' => true,
             'php_errors' => ['log' => true],
             'property_access' => ['enabled' => true],
-        ]);
+        ];
+        $configurator->extension('framework', $frameworkConfig);
 
         if (count($this->bundleConfig) > 0) {
             $configurator->extension('danilovl_object_dto_mapper', $this->bundleConfig);

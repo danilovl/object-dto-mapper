@@ -7,5 +7,8 @@ use Danilovl\ObjectDtoMapper\Transformer\FormatDateTime;
 
 final class InvalidTimezoneDto
 {
-    public function __construct(#[Map(source: 'createdAt', transform: new FormatDateTime('Y', 'Mars/Olympus'))] public ?string $date) {}
+    public function __construct(
+        #[Map(source: 'createdAt', transform: new FormatDateTime('Y', 'Mars/Olympus'))]
+        public ?string $date
+    ) {}
 }

@@ -119,8 +119,12 @@ final class CallableResolver
      * @param class-string $interface
      * @param class-string<MappingException> $exceptionClass
      */
-    private function resolveFromContainer(string $serviceId, string $label, string $interface, string $exceptionClass): ResolvedCallable
-    {
+    private function resolveFromContainer(
+        string $serviceId,
+        string $label,
+        string $interface,
+        string $exceptionClass
+    ): ResolvedCallable {
         $cacheKey = $label . '|' . $serviceId;
         if (isset($this->containerCache[$cacheKey])) {
             return $this->containerCache[$cacheKey];

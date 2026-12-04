@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoIfNonStaticMethod
 {
-    public function __construct(#[Map(if: [NotInvokable::class, 'check'])] public ?string $name = null) {}
+    public function __construct(
+        #[Map(if: [NotInvokable::class, 'check'])]
+        public ?string $name = null
+    ) {}
 }

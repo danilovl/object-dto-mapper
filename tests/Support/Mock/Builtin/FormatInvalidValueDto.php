@@ -7,5 +7,8 @@ use Danilovl\ObjectDtoMapper\Transformer\FormatDateTime;
 
 final class FormatInvalidValueDto
 {
-    public function __construct(#[Map(transform: new FormatDateTime)] public ?string $name) {}
+    public function __construct(
+        #[Map(transform: new FormatDateTime)]
+        public ?string $name
+    ) {}
 }

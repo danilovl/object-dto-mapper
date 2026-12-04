@@ -36,14 +36,12 @@ final class CallableResolverTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->container = new ArrayContainer(
-            [
-                EmailNotEmptyMapIfService::class => new EmailNotEmptyMapIfService,
-                UppercaseMapTransformService::class => new UppercaseMapTransformService,
-                PrefixTransformer::class => new PrefixTransformer('container-')
-            ],
-            ['broken.service']
-        );
+        $services = [
+            EmailNotEmptyMapIfService::class => new EmailNotEmptyMapIfService,
+            UppercaseMapTransformService::class => new UppercaseMapTransformService,
+            PrefixTransformer::class => new PrefixTransformer('container-')
+        ];
+        $this->container = new ArrayContainer($services, ['broken.service']);
 
         $this->resolver = new CallableResolver($this->container);
     }

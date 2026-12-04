@@ -7,5 +7,8 @@ use Danilovl\ObjectDtoMapper\Tests\Support\Mock\MapIf\NotInvokable;
 
 final class MockDtoTransformNotInvokable
 {
-    public function __construct(#[Map(transform: NotInvokable::class)] public string $name) {}
+    public function __construct(
+        #[Map(transform: NotInvokable::class)]
+        public string $name
+    ) {}
 }

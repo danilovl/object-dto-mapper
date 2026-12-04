@@ -7,5 +7,8 @@ use Danilovl\ObjectDtoMapper\Tests\Support\Mock\Service\EmailNotEmptyMapIfServic
 
 final class MockDtoIfContainerFalseNonNullable
 {
-    public function __construct(#[Map(ifContainer: EmailNotEmptyMapIfService::class)] public string $email) {}
+    public function __construct(
+        #[Map(ifContainer: EmailNotEmptyMapIfService::class)]
+        public string $email
+    ) {}
 }

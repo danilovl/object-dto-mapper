@@ -7,7 +7,10 @@ use DateTimeImmutable;
 
 final class MockDtoTransformToDateTime
 {
-    public function __construct(#[Map(transform: [self::class, 'toDateTime'])] public string $name) {}
+    public function __construct(
+        #[Map(transform: [self::class, 'toDateTime'])]
+        public string $name
+    ) {}
 
     public static function toDateTime(): DateTimeImmutable
     {

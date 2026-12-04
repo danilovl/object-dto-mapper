@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoTransformMissingClass
 {
-    public function __construct(#[Map(transform: 'Danilovl\\Missing\\Transformer')] public string $name) {}
+    public function __construct(
+        #[Map(transform: 'Danilovl\\Missing\\Transformer')]
+        public string $name
+    ) {}
 }

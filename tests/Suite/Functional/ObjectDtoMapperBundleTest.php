@@ -159,7 +159,8 @@ final class ObjectDtoMapperBundleTest extends TestCase
         $tester = new CommandTester($command);
 
         $this->assertSame(Command::SUCCESS, $tester->execute(['class' => ListDocDto::class]));
-        $this->assertStringContainsString(ItemDto::class . ' (PHPDoc)', $tester->getDisplay());
+        $expected = ItemDto::class . ' (PHPDoc)';
+        $this->assertStringContainsString($expected, $tester->getDisplay());
     }
 
     /**

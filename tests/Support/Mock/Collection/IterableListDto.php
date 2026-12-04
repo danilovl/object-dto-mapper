@@ -9,5 +9,8 @@ final class IterableListDto
     /**
      * @param iterable<array-key, ItemDto|null> $value
      */
-    public function __construct(#[Map(target: ItemDto::class)] public iterable $value) {}
+    public function __construct(
+        #[Map(target: ItemDto::class)]
+        public iterable $value
+    ) {}
 }

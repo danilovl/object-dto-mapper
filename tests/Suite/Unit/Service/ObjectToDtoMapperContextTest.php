@@ -28,10 +28,11 @@ class ObjectToDtoMapperContextTest extends TestCase
 
     protected function setUp(): void
     {
-        $container = new ArrayContainer([
+        $services = [
             LocaleTransformService::class => new LocaleTransformService,
             AdminOnlyIfService::class => new AdminOnlyIfService
-        ]);
+        ];
+        $container = new ArrayContainer($services);
 
         $this->mapper = new ObjectToDtoMapper($container);
         ContextHandlers::$calls = [];
@@ -94,12 +95,13 @@ class ObjectToDtoMapperContextTest extends TestCase
 
         $this->mapper->map($source, RecordedParentDto::class, context: $context);
 
-        $this->assertSame([
+        $expected = [
             ['path' => 'title', 'depth' => 1, 'context' => $context],
             ['path' => 'child.title', 'depth' => 2, 'context' => $context],
             ['path' => 'items[0].title', 'depth' => 2, 'context' => $context],
             ['path' => 'items[1].title', 'depth' => 2, 'context' => $context]
-        ], ContextHandlers::$calls);
+        ];
+        $this->assertSame($expected, ContextHandlers::$calls);
     }
 
     public function testMapCollectionPassesContext(): void
@@ -108,10 +110,11 @@ class ObjectToDtoMapperContextTest extends TestCase
 
         $this->mapper->mapCollection([new ItemEntity('A'), new ItemEntity('B')], RecordedItemDto::class, context: $context);
 
-        $this->assertSame([
+        $expected = [
             ['path' => '[0].title', 'depth' => 1, 'context' => $context],
             ['path' => '[1].title', 'depth' => 1, 'context' => $context]
-        ], ContextHandlers::$calls);
+        ];
+        $this->assertSame($expected, ContextHandlers::$calls);
     }
 
     public function testMapIterablePassesContext(): void

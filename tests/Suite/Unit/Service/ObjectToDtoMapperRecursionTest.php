@@ -55,10 +55,11 @@ class ObjectToDtoMapperRecursionTest extends TestCase
 
         $result = new ObjectToDtoMapper()->mapCollection($posts, PostDto::class);
 
-        $this->assertEquals([
+        $expected = [
             new PostDto('First', new AuthorSummaryDto('Jane')),
             new PostDto('Second', new AuthorSummaryDto('Jane'))
-        ], $result);
+        ];
+        $this->assertEquals($expected, $result);
     }
 
     public function testDeepTreeWithinMaxDepth(): void
@@ -110,7 +111,8 @@ class ObjectToDtoMapperRecursionTest extends TestCase
     {
         $category = null;
         for ($i = 1; $i <= $levels; $i++) {
-            $category = new CategoryEntity('level-' . $i, $category);
+            $name = 'level-' . $i;
+            $category = new CategoryEntity($name, $category);
         }
 
         /** @var CategoryEntity $category */

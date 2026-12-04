@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class InvalidIntEnumDto
 {
-    public function __construct(#[Map(source: 'invalidCode')] public Priority $priority) {}
+    public function __construct(
+        #[Map(source: 'invalidCode')]
+        public Priority $priority
+    ) {}
 }

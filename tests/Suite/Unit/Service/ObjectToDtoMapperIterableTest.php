@@ -172,7 +172,9 @@ class ObjectToDtoMapperIterableTest extends TestCase
             for ($i = 0; $i < 1_000; $i++) {
                 $produced++;
 
-                yield new ItemEntity('item' . $i);
+                $name = 'item' . $i;
+
+                yield new ItemEntity($name);
             }
         })();
 

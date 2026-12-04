@@ -16,6 +16,7 @@ use Danilovl\ObjectDtoMapper\Tests\Support\Mock\MapIf\{
     MockDtoIfBooleanException,
     MockDtoIfCallableStringBuiltin,
     MockDtoIfContainerNotFound,
+    MockDtoIfContainerWrongType,
     MockDtoIfInvalidClassString
 };
 use Danilovl\ObjectDtoMapper\Tests\Support\Mock\MapTransform\{
@@ -27,7 +28,6 @@ use Danilovl\ObjectDtoMapper\Tests\Support\Mock\Entity\{
     MockEntity,
     MockNestedEntity
 };
-use Danilovl\ObjectDtoMapper\Tests\Support\Mock\MapIf\MockDtoIfContainerWrongType;
 use Danilovl\ObjectDtoMapper\Tests\Support\Mock\Service\{
     ArrayContainer,
     EmailNotEmptyMapIfService,
@@ -43,10 +43,11 @@ final class ObjectToDtoMapperExceptionTest extends TestCase
 
     protected function setUp(): void
     {
-        $container = new ArrayContainer([
+        $services = [
             EmailNotEmptyMapIfService::class => new EmailNotEmptyMapIfService,
             UppercaseMapTransformService::class => new UppercaseMapTransformService,
-        ]);
+        ];
+        $container = new ArrayContainer($services);
 
         $this->mapperWithContainer = new ObjectToDtoMapper($container);
         $this->mapper = new ObjectToDtoMapper;

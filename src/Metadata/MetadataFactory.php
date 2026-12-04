@@ -46,6 +46,7 @@ final class MetadataFactory
         }
 
         $mappable = false;
+
         if (class_exists($class)) {
             $reflection = new ReflectionClass($class);
             $mappable = !$reflection->isInternal()
@@ -132,6 +133,7 @@ final class MetadataFactory
 
         $ifConstant = null;
         $ifCallable = null;
+
         if (is_bool($map?->if)) {
             $ifConstant = $map->if;
         } elseif ($map?->if !== null) {
@@ -139,6 +141,7 @@ final class MetadataFactory
         }
 
         $transformCallable = null;
+
         if ($map?->transform !== null) {
             $transformCallable = $this->callableResolver->resolve($map->transform, CallableResolver::TYPE_TRANSFORM, $name);
         }
@@ -148,6 +151,7 @@ final class MetadataFactory
         $acceptsCollection = in_array('array', $types->builtinTypes, true) || in_array('iterable', $types->builtinTypes, true);
 
         $inferredItemTarget = null;
+
         if ($mapTarget === null && $acceptsCollection) {
             $inferredItemTarget = $this->inferItemTarget($parameter, $property);
         }
@@ -266,6 +270,7 @@ final class MetadataFactory
             }
 
             $name = $member->getName();
+
             if ($member->isBuiltin()) {
                 $builtinTypes[] = $name;
 

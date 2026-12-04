@@ -6,5 +6,8 @@ use Symfony\Component\Serializer\Attribute\Ignore;
 
 final class IgnoreRequiredDto
 {
-    public function __construct(#[Ignore] public string $name) {}
+    public function __construct(
+        #[Ignore]
+        public string $name
+    ) {}
 }

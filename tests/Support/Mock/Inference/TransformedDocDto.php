@@ -10,5 +10,8 @@ final class TransformedDocDto
     /**
      * @param list<ItemDto> $value
      */
-    public function __construct(#[Map(transform: [ItemsTransformer::class, 'reverse'])] public array $value) {}
+    public function __construct(
+        #[Map(transform: [ItemsTransformer::class, 'reverse'])]
+        public array $value
+    ) {}
 }

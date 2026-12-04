@@ -45,10 +45,11 @@ class ObjectToDtoMapperAttributeIfTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->container = new ArrayContainer([
+        $services = [
             EmailNotEmptyMapIfService::class => new EmailNotEmptyMapIfService,
             BadMapIfService::class => new BadMapIfService,
-        ]);
+        ];
+        $this->container = new ArrayContainer($services);
 
         $this->mapper = new ObjectToDtoMapper($this->container);
         ArgumentRecorder::$calls = [];

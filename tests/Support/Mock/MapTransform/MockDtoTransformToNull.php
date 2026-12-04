@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoTransformToNull
 {
-    public function __construct(#[Map(transform: NullTransformer::class)] public string $name) {}
+    public function __construct(
+        #[Map(transform: NullTransformer::class)]
+        public string $name
+    ) {}
 }

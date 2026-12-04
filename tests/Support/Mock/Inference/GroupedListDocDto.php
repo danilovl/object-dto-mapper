@@ -9,5 +9,8 @@ final class GroupedListDocDto
     /**
      * @param list<GroupedItemDto> $value
      */
-    public function __construct(#[Groups(['public'])] public array $value) {}
+    public function __construct(
+        #[Groups(['public'])]
+        public array $value
+    ) {}
 }

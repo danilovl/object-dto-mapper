@@ -10,5 +10,8 @@ final class MapTargetWinsDto
     /**
      * @param list<OtherItemDto> $value
      */
-    public function __construct(#[Map(target: ItemDto::class)] public array $value) {}
+    public function __construct(
+        #[Map(target: ItemDto::class)]
+        public array $value
+    ) {}
 }

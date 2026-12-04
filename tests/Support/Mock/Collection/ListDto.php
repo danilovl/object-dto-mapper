@@ -9,5 +9,8 @@ final class ListDto
     /**
      * @param array<array-key, ItemDto|null> $value
      */
-    public function __construct(#[Map(target: ItemDto::class)] public array $value) {}
+    public function __construct(
+        #[Map(target: ItemDto::class)]
+        public array $value
+    ) {}
 }

@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class IgnoreNestedParentDto
 {
-    public function __construct(#[Map(source: 'value')] public IgnoreRequiredDto $child) {}
+    public function __construct(
+        #[Map(source: 'value')]
+        public IgnoreRequiredDto $child
+    ) {}
 }

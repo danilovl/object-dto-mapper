@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoTransformContainerBroken
 {
-    public function __construct(#[Map(transformContainer: 'broken.service')] public string $name) {}
+    public function __construct(
+        #[Map(transformContainer: 'broken.service')]
+        public string $name
+    ) {}
 }

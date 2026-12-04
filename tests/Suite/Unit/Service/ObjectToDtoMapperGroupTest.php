@@ -48,8 +48,11 @@ class ObjectToDtoMapperGroupTest extends TestCase
      * @param string[] $ignoreGroups
      */
     #[DataProvider('provideGroupsFilteringFailsCases')]
-    public function testGroupsFilteringFails(array $allowGroups, array $ignoreGroups, string $expectedExceptionMessage): void
-    {
+    public function testGroupsFilteringFails(
+        array $allowGroups,
+        array $ignoreGroups,
+        string $expectedExceptionMessage
+    ): void {
         $entity = new MockEntity('John Doe', 30, 'john@example.com');
 
         $this->expectException(RuntimeException::class);

@@ -64,7 +64,8 @@ final class MappingContextTest extends TestCase
         $context->pushPath('parent');
 
         $this->expectException(CircularReferenceException::class);
-        $this->expectExceptionMessage('Circular reference detected: object of class "stdClass" is already being mapped to "' . MockDto::class . '" (path: "parent")');
+        $expectedMessage = 'Circular reference detected: object of class "stdClass" is already being mapped to "' . MockDto::class . '" (path: "parent")';
+        $this->expectExceptionMessage($expectedMessage);
 
         $context->enter($source, MockDto::class);
     }
@@ -101,7 +102,8 @@ final class MappingContextTest extends TestCase
         $context->enter($sources[1], MockDto::class);
 
         $this->expectException(MaxDepthException::class);
-        $this->expectExceptionMessage('Maximum mapping depth of 2 exceeded while mapping "stdClass" to "' . ItemDto::class . '"');
+        $expectedMessage = 'Maximum mapping depth of 2 exceeded while mapping "stdClass" to "' . ItemDto::class . '"';
+        $this->expectExceptionMessage($expectedMessage);
 
         $context->enter($sources[2], ItemDto::class);
     }
@@ -112,8 +114,12 @@ final class MappingContextTest extends TestCase
      * @param string[] $propertyGroups
      */
     #[DataProvider('provideGroupFilterCases')]
-    public function testGroupFilter(array $allowGroups, array $ignoreGroups, array $propertyGroups, ?string $expected): void
-    {
+    public function testGroupFilter(
+        array $allowGroups,
+        array $ignoreGroups,
+        array $propertyGroups,
+        ?string $expected
+    ): void {
         $context = new MappingContext($allowGroups, $ignoreGroups, 5);
 
         $this->assertSame($expected, $context->getGroupFilterViolation($propertyGroups));

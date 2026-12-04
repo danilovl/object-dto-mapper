@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class InvalidPathDto
 {
-    public function __construct(#[Map(source: 'name[')] public ?string $name) {}
+    public function __construct(
+        #[Map(source: 'name[')]
+        public ?string $name
+    ) {}
 }

@@ -9,5 +9,8 @@ final class NullableListDto
     /**
      * @param array<array-key, ItemDto|null>|null $value
      */
-    public function __construct(#[Map(target: ItemDto::class)] public ?array $value) {}
+    public function __construct(
+        #[Map(target: ItemDto::class)]
+        public ?array $value
+    ) {}
 }

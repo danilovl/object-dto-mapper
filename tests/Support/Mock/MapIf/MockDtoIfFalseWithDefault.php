@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoIfFalseWithDefault
 {
-    public function __construct(#[Map(if: false)] public string $name = 'hidden') {}
+    public function __construct(
+        #[Map(if: false)]
+        public string $name = 'hidden'
+    ) {}
 }

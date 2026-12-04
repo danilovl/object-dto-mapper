@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoIfTwoArgsRecorder
 {
-    public function __construct(#[Map(if: [ArgumentRecorder::class, 'recordTwo'])] public string $name) {}
+    public function __construct(
+        #[Map(if: [ArgumentRecorder::class, 'recordTwo'])]
+        public string $name
+    ) {}
 }

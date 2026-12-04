@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class NullableNestedDto
 {
-    public function __construct(#[Map(source: 'value')] public ?AddressDto $address) {}
+    public function __construct(
+        #[Map(source: 'value')]
+        public ?AddressDto $address
+    ) {}
 }

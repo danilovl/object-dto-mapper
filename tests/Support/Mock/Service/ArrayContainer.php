@@ -23,11 +23,15 @@ final class ArrayContainer implements ContainerInterface
         $this->getCalls[$id] = ($this->getCalls[$id] ?? 0) + 1;
 
         if (in_array($id, $this->brokenServices, true)) {
-            throw new RuntimeException('Service is broken: ' . $id);
+            $message = 'Service is broken: ' . $id;
+
+            throw new RuntimeException($message);
         }
 
         if (!array_key_exists($id, $this->services)) {
-            throw new ServiceNotFoundException('Service not found: ' . $id);
+            $message = 'Service not found: ' . $id;
+
+            throw new ServiceNotFoundException($message);
         }
 
         return $this->services[$id];

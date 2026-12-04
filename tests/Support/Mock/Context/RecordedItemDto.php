@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class RecordedItemDto
 {
-    public function __construct(#[Map(transform: [ContextHandlers::class, 'record'])] public string $title) {}
+    public function __construct(
+        #[Map(transform: [ContextHandlers::class, 'record'])]
+        public string $title
+    ) {}
 }

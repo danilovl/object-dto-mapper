@@ -7,5 +7,8 @@ use Danilovl\ObjectDtoMapper\Tests\Support\Mock\MapIf\FailingHandler;
 
 final class MockDtoTransformThrowing
 {
-    public function __construct(#[Map(transform: FailingHandler::class)] public string $name) {}
+    public function __construct(
+        #[Map(transform: FailingHandler::class)]
+        public string $name
+    ) {}
 }

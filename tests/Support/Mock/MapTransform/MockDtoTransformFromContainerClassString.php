@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoTransformFromContainerClassString
 {
-    public function __construct(#[Map(transform: PrefixTransformer::class)] public string $name) {}
+    public function __construct(
+        #[Map(transform: PrefixTransformer::class)]
+        public string $name
+    ) {}
 }

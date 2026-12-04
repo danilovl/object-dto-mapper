@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class NestedFormatParentDto
 {
-    public function __construct(#[Map(source: 'value')] public FormatInvalidValueDto $child) {}
+    public function __construct(
+        #[Map(source: 'value')]
+        public FormatInvalidValueDto $child
+    ) {}
 }

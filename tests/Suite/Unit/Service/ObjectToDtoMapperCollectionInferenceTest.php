@@ -150,17 +150,19 @@ class ObjectToDtoMapperCollectionInferenceTest extends TestCase
 
     public function testRecursiveTreeWithSelf(): void
     {
-        $tree = new NodeEntity('root', [
+        $children = [
             new NodeEntity('a', [new NodeEntity('a1')]),
             new NodeEntity('b')
-        ]);
+        ];
+        $tree = new NodeEntity('root', $children);
 
         $result = $this->mapper->map($tree, NodeDto::class);
 
-        $expected = new NodeDto('root', [
+        $expectedChildren = [
             new NodeDto('a', [new NodeDto('a1')]),
             new NodeDto('b')
-        ]);
+        ];
+        $expected = new NodeDto('root', $expectedChildren);
         $this->assertEquals($expected, $result);
     }
 

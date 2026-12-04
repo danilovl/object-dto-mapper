@@ -7,7 +7,10 @@ use stdClass;
 
 final class TransformedObjectDto
 {
-    public function __construct(#[Map(transform: [self::class, 'wrap'])] public object $value) {}
+    public function __construct(
+        #[Map(transform: [self::class, 'wrap'])]
+        public object $value
+    ) {}
 
     public static function wrap(): stdClass
     {

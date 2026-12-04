@@ -6,6 +6,9 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MissingTargetDto
 {
-    // @phpstan-ignore argument.type
-    public function __construct(#[Map(target: 'Danilovl\\ObjectDtoMapper\\Tests\\Missing\\ItemDto')] public array $value) {}
+    public function __construct(
+        // @phpstan-ignore argument.type
+        #[Map(target: 'Danilovl\\ObjectDtoMapper\\Tests\\Missing\\ItemDto')]
+        public array $value
+    ) {}
 }

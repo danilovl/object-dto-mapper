@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class InterfaceWithTargetDto
 {
-    public function __construct(#[Map(target: ImplementingAddressDto::class, source: 'value')] public AddressInterface $address) {}
+    public function __construct(
+        #[Map(target: ImplementingAddressDto::class, source: 'value')]
+        public AddressInterface $address
+    ) {}
 }

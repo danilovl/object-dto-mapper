@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class MockDtoIfNotInvokable
 {
-    public function __construct(#[Map(if: NotInvokable::class)] public ?string $name = null) {}
+    public function __construct(
+        #[Map(if: NotInvokable::class)]
+        public ?string $name = null
+    ) {}
 }

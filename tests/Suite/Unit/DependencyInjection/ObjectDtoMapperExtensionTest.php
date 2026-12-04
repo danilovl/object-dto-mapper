@@ -23,7 +23,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
-use Symfony\Component\DependencyInjection\{ContainerBuilder, ContainerInterface, Reference};
+use Symfony\Component\DependencyInjection\{
+    ContainerBuilder,
+    ContainerInterface,
+    Reference
+};
 
 final class ObjectDtoMapperExtensionTest extends TestCase
 {
@@ -60,10 +64,15 @@ final class ObjectDtoMapperExtensionTest extends TestCase
         $this->assertSame('property_accessor', (string) $propertyAccessor);
         $this->assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $propertyAccessor->getInvalidBehavior());
 
-        $this->assertSame('%' . ObjectDtoMapperExtension::PARAMETER_ALLOW_OBJECT_PASSTHROUGH . '%', $arguments['$allowObjectPassthrough']);
-        $this->assertSame('%' . ObjectDtoMapperExtension::PARAMETER_MAX_DEPTH . '%', $arguments['$maxDepth']);
-        $this->assertSame('%' . ObjectDtoMapperExtension::PARAMETER_INFER_COLLECTION_TYPES . '%', $arguments['$inferCollectionTypes']);
-        $this->assertSame('%' . ObjectDtoMapperExtension::PARAMETER_DATETIME_FORMAT . '%', $arguments['$dateTimeFormat']);
+        $allowObjectPassthrough = '%' . ObjectDtoMapperExtension::PARAMETER_ALLOW_OBJECT_PASSTHROUGH . '%';
+        $maxDepth = '%' . ObjectDtoMapperExtension::PARAMETER_MAX_DEPTH . '%';
+        $inferCollectionTypes = '%' . ObjectDtoMapperExtension::PARAMETER_INFER_COLLECTION_TYPES . '%';
+        $dateTimeFormat = '%' . ObjectDtoMapperExtension::PARAMETER_DATETIME_FORMAT . '%';
+
+        $this->assertSame($allowObjectPassthrough, $arguments['$allowObjectPassthrough']);
+        $this->assertSame($maxDepth, $arguments['$maxDepth']);
+        $this->assertSame($inferCollectionTypes, $arguments['$inferCollectionTypes']);
+        $this->assertSame($dateTimeFormat, $arguments['$dateTimeFormat']);
     }
 
     public function testBundleRegistersHandlerCompilerPass(): void
@@ -97,12 +106,13 @@ final class ObjectDtoMapperExtensionTest extends TestCase
 
     public function testCustomParameters(): void
     {
-        $container = $this->load([[
+        $config = [
             'allow_object_passthrough' => true,
             'max_depth' => 5,
             'infer_collection_types' => false,
             'datetime_format' => 'Y-m-d'
-        ]]);
+        ];
+        $container = $this->load([$config]);
 
         $this->assertTrue($container->getParameter(ObjectDtoMapperExtension::PARAMETER_ALLOW_OBJECT_PASSTHROUGH));
         $this->assertSame(5, $container->getParameter(ObjectDtoMapperExtension::PARAMETER_MAX_DEPTH));

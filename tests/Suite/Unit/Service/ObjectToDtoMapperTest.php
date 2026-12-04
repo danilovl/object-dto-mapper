@@ -7,18 +7,18 @@ use Danilovl\ObjectDtoMapper\Tests\Support\Mock\DTO\{
     MockDto,
     MockDtoForNonReadableTest,
     MockDtoWithCollection,
+    MockDtoWithDateTimeString,
     MockDtoWithDefaultValue,
     MockNestedDto
 };
-use Danilovl\ObjectDtoMapper\Tests\Support\Mock\DTO\MockDtoWithDateTimeString;
 use Danilovl\ObjectDtoMapper\Tests\Support\Mock\Entity\{
     MockEntity,
     MockEntityWithAltNames,
     MockEntityWithCollection,
+    MockEntityWithDateTime,
     MockEntityWithNonReadableProperty,
     MockNestedEntity
 };
-use Danilovl\ObjectDtoMapper\Tests\Support\Mock\Entity\MockEntityWithDateTime;
 use Danilovl\ObjectDtoMapper\Tests\Support\Mock\MapSource\MockDtoWithSource;
 use DateTimeImmutable;
 use Generator;

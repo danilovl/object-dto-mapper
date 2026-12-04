@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class InvokableContextDto
 {
-    public function __construct(#[Map(transform: LocaleTransformService::class)] public string $name) {}
+    public function __construct(
+        #[Map(transform: LocaleTransformService::class)]
+        public string $name
+    ) {}
 }

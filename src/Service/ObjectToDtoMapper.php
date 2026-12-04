@@ -80,8 +80,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
      * @return T
      * @throws MappingException
      */
-    public function map(object $source, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): object
-    {
+    public function map(
+        object $source,
+        string $target,
+        array $allowGroups = [],
+        array $ignoreGroups = [],
+        array $context = []
+    ): object {
         $mappingContext = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth, $context);
 
         return $this->mapObject($source, $target, $mappingContext);
@@ -97,8 +102,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
      * @return array<array-key, T|null>
      * @throws MappingException
      */
-    public function mapCollection(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): array
-    {
+    public function mapCollection(
+        iterable $collection,
+        string $target,
+        array $allowGroups = [],
+        array $ignoreGroups = [],
+        array $context = []
+    ): array {
         $this->metadataFactory->getMetadata($target);
         $mappingContext = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth, $context);
 
@@ -118,8 +128,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
      * @return Generator<mixed, T|null>
      * @throws MappingException
      */
-    public function mapIterable(iterable $collection, string $target, array $allowGroups = [], array $ignoreGroups = [], array $context = []): Generator
-    {
+    public function mapIterable(
+        iterable $collection,
+        string $target,
+        array $allowGroups = [],
+        array $ignoreGroups = [],
+        array $context = []
+    ): Generator {
         // validated eagerly: a generator body runs only on the first iteration
         $this->metadataFactory->getMetadata($target);
         $mappingContext = new MappingContext($allowGroups, $ignoreGroups, $this->maxDepth, $context);
@@ -184,8 +199,12 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         }
     }
 
-    private function resolveArgument(ParameterMetadata $parameter, object $source, string $target, MappingContext $context): mixed
-    {
+    private function resolveArgument(
+        ParameterMetadata $parameter,
+        object $source,
+        string $target,
+        MappingContext $context
+    ): mixed {
         if ($parameter->ignored) {
             $message = sprintf('Non-nullable property "%s" of "%s" is excluded by #[Ignore]', $parameter->name, $target);
 
@@ -205,6 +224,7 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
 
         $sourceValue = $this->readValue($source, $parameter->sourcePath);
         $value = $sourceValue->value;
+
         if (!$sourceValue->readable) {
             $message = sprintf(
                 'Non-nullable property "%s" of "%s" has no default value and source path "%s" cannot be read from "%s"',
@@ -223,6 +243,7 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         }
 
         $transformed = false;
+
         if ($parameter->transformCallable !== null) {
             $value = $this->invokeHandler($parameter->transformCallable, CallableResolver::TYPE_TRANSFORM, $value, $source, $target, $parameter, $context);
             $transformed = true;
@@ -256,8 +277,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
     /**
      * @return array<mixed>
      */
-    private function resolveVariadic(mixed $value, ParameterMetadata $parameter, string $target, MappingContext $context, bool $trusted): array
-    {
+    private function resolveVariadic(
+        mixed $value,
+        ParameterMetadata $parameter,
+        string $target,
+        MappingContext $context,
+        bool $trusted
+    ): array {
         if ($value === null) {
             return [];
         }
@@ -275,8 +301,12 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
     /**
      * @param class-string<MappingException> $exceptionClass
      */
-    private function fallback(ParameterMetadata $parameter, string $exceptionClass, string $message, MappingContext $context): mixed
-    {
+    private function fallback(
+        ParameterMetadata $parameter,
+        string $exceptionClass,
+        string $message,
+        MappingContext $context
+    ): mixed {
         if ($parameter->isVariadic) {
             return [];
         }
@@ -289,7 +319,9 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
             return null;
         }
 
-        throw new $exceptionClass($message . $context->describePath());
+        $fullMessage = $message . $context->describePath();
+
+        throw new $exceptionClass($fullMessage);
     }
 
     private function ifSkippedMessage(ParameterMetadata $parameter, string $target): string
@@ -308,8 +340,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         return new SourceValue(true, $value);
     }
 
-    private function shouldMap(ParameterMetadata $parameter, mixed $value, object $source, string $target, MappingContext $context): bool
-    {
+    private function shouldMap(
+        ParameterMetadata $parameter,
+        mixed $value,
+        object $source,
+        string $target,
+        MappingContext $context
+    ): bool {
         if ($parameter->ifCallable !== null) {
             return (bool) $this->invokeHandler($parameter->ifCallable, CallableResolver::TYPE_IF, $value, $source, $target, $parameter, $context);
         }
@@ -355,8 +392,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         }
     }
 
-    private function convert(mixed $value, ParameterMetadata $parameter, string $target, MappingContext $context, bool $trusted): mixed
-    {
+    private function convert(
+        mixed $value,
+        ParameterMetadata $parameter,
+        string $target,
+        MappingContext $context,
+        bool $trusted
+    ): mixed {
         if ($parameter->mapTarget !== null) {
             if (is_iterable($value)) {
                 return $this->mapItems($value, $parameter->mapTarget, $context);
@@ -397,6 +439,7 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         $acceptsCollection = $parameter->acceptsBuiltin('array') || $parameter->acceptsBuiltin('iterable');
         if (is_iterable($value) && $acceptsCollection) {
             $array = is_array($value) ? $value : $this->iterableToArray($value);
+
             if (!$trusted) {
                 $this->assertNoUnmappedObjects($array, $parameter, $target, $context);
             }
@@ -481,12 +524,18 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
     /**
      * @param class-string $enumClass
      */
-    private function toBackedEnum(int|string $value, string $enumClass, ParameterMetadata $parameter, string $target, MappingContext $context): BackedEnum
-    {
+    private function toBackedEnum(
+        int|string $value,
+        string $enumClass,
+        ParameterMetadata $parameter,
+        string $target,
+        MappingContext $context
+    ): BackedEnum {
         /** @var class-string<BackedEnum> $enumClass */
         $backingType = (string) new ReflectionEnum($enumClass)->getBackingType();
 
         $case = null;
+
         if ($backingType === 'int') {
             if (is_int($value) || preg_match('/^-?\d+$/', $value) === 1) {
                 $case = $enumClass::tryFrom((int) $value);
@@ -600,8 +649,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
         return $this->allowObjectPassthrough || $value instanceof DateTimeInterface || $value instanceof UnitEnum;
     }
 
-    private function assertSafeObject(object $value, ParameterMetadata $parameter, string $target, MappingContext $context, string $key = ''): void
-    {
+    private function assertSafeObject(
+        object $value,
+        ParameterMetadata $parameter,
+        string $target,
+        MappingContext $context,
+        string $key = ''
+    ): void {
         $isSafe = $this->isSafeObject($value);
         if ($isSafe) {
             return;
@@ -622,8 +676,13 @@ class ObjectToDtoMapper implements ObjectToDtoMapperInterface
     /**
      * @param array<mixed> $value
      */
-    private function assertNoUnmappedObjects(array $value, ParameterMetadata $parameter, string $target, MappingContext $context, string $prefix = ''): void
-    {
+    private function assertNoUnmappedObjects(
+        array $value,
+        ParameterMetadata $parameter,
+        string $target,
+        MappingContext $context,
+        string $prefix = ''
+    ): void {
         if ($this->allowObjectPassthrough) {
             return;
         }

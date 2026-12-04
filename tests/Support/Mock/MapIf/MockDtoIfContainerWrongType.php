@@ -7,5 +7,8 @@ use Danilovl\ObjectDtoMapper\Tests\Support\Mock\Service\UppercaseMapTransformSer
 
 final class MockDtoIfContainerWrongType
 {
-    public function __construct(#[Map(ifContainer: UppercaseMapTransformService::class)] public ?string $name = null) {}
+    public function __construct(
+        #[Map(ifContainer: UppercaseMapTransformService::class)]
+        public ?string $name = null
+    ) {}
 }

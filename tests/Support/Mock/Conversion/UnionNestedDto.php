@@ -6,5 +6,8 @@ use Danilovl\ObjectDtoMapper\Attribute\Map;
 
 final class UnionNestedDto
 {
-    public function __construct(#[Map(source: 'value')] public AddressDto|int $address) {}
+    public function __construct(
+        #[Map(source: 'value')]
+        public AddressDto|int $address
+    ) {}
 }

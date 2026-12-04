@@ -130,16 +130,22 @@ class ObjectToDtoMapperCollectionTest extends TestCase
         yield 'list array' => [[$a, $b], [new ItemDto('A'), new ItemDto('B')]];
         yield 'empty array' => [[], []];
         yield 'traversable' => [new ArrayIterator([$a, $b]), [new ItemDto('A'), new ItemDto('B')]];
-        yield 'generator' => [(static function () use ($a, $b): Generator {
+
+        $generator = (static function () use ($a, $b): Generator {
             yield $a;
             yield $b;
-        })(), [new ItemDto('A'), new ItemDto('B')]];
+        })();
+
+        yield 'generator' => [$generator, [new ItemDto('A'), new ItemDto('B')]];
         yield 'integer keys with gaps are re-indexed' => [[3 => $a, 7 => $b], [new ItemDto('A'), new ItemDto('B')]];
         yield 'string keys are preserved' => [['first' => $a, 'second' => $b], ['first' => new ItemDto('A'), 'second' => new ItemDto('B')]];
         yield 'null items are kept' => [[$a, null, $b], [new ItemDto('A'), null, new ItemDto('B')]];
         yield 'items already of target type are kept' => [[new ItemDto('X'), $a], [new ItemDto('X'), new ItemDto('A')]];
-        yield 'generator with object keys falls back to a list' => [(static function () use ($a): Generator {
+
+        $objectKeyGenerator = (static function () use ($a): Generator {
             yield $a => $a;
-        })(), [new ItemDto('A')]];
+        })();
+
+        yield 'generator with object keys falls back to a list' => [$objectKeyGenerator, [new ItemDto('A')]];
     }
 }

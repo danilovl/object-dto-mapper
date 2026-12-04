@@ -31,7 +31,8 @@ class ObjectDtoMapperExtension extends Extension
         $container->setParameter(self::PARAMETER_INFER_COLLECTION_TYPES, $config['infer_collection_types']);
         $container->setParameter(self::PARAMETER_DATETIME_FORMAT, $config['datetime_format']);
 
-        $loader = new YamlFileLoader($container, new FileLocator(__DIR__ . self::DIR_CONFIG));
+        $configDir = __DIR__ . self::DIR_CONFIG;
+        $loader = new YamlFileLoader($container, new FileLocator($configDir));
         $loader->load('services.yaml');
 
         if (class_exists(Command::class)) {
